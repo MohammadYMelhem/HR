@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الموارد البشرية</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef4f3;--card:#fff;--ink:#10302e;--main:#0f6b63;--on:#fff;--line:#cfdedb}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1b1a;--card:#162827;--ink:#e6f1ef;--main:#4cc2b4;--on:#062523;--line:#29423f}}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 15px/1.7 "Readex Pro",Tahoma,sans-serif}
+main{max-width:680px;margin:auto;padding:14px}
+h2{font-size:1.15rem}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;max-width:100%}
+button{cursor:pointer}button.on{background:var(--main);color:var(--on)}
+nav,.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+details{border-inline-start:2px solid var(--main);padding-inline-start:10px;margin:8px 0}
+summary{cursor:pointer;font-weight:600;list-style:none}summary::before{content:"+ ";color:var(--main)}
+details[open]>summary::before{content:"− "}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.tag{color:var(--main);font-weight:600}
+.row>input{flex:1;min-width:90px}
+</style>
+</head>
+<body><main id="app"></main>
+<script>
+const $=s=>document.querySelector(s), app=$("#app");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nums=n=>Array.from({length:n},(_,i)=>i+1);
+const month=new Date().toISOString().slice(0,7);
+
+const G={};
+function group(id,title,list){G[id]={title,def:list}}
+const lead=()=>[["مسؤول","شاغر"],["عضو","شاغر"]];
+group("pres","الرئيس",[["الرئيس","شاغر"]]);
+group("vp","نائب الرئيس",[["النائب","شاغر"]]);
+group("mon","قسم مراقبة المسؤولين",lead());
+group("mgmt","الإدارة",[["مسؤول","محمد"],["نائب","مريم"],["نائب","تالا"]]);
+group("hru","HR الجامعات",nums(14).map(i=>["الجامعة "+i,"شاغر"]));
+group("hrc","HR اللجان",[["لجنة الأدوية","شاغر"],["اللجنة 2","شاغر"],["اللجنة 3","شاغر"]]);
+group("hrv","HR الشؤون التطوعية",[["HR","شاغر"]]);
+group("hrr","HR العلاقات",[["HR","شاغر"]]);
+group("hrm","HR القسم الإعلامي",[["HR","شاغر"]]);
+nums(14).forEach(i=>group("u"+i,"الجامعة "+i,lead()));
+["لجنة الأدوية","اللجنة 2","اللجنة 3"].forEach((t,i)=>group("c"+(i+1),t,lead()));
+group("vol","قسم الشؤون التطوعية",lead());
+group("rel","قسم العلاقات",lead());
+group("media","القسم الإعلامي",lead());
+const HR=["mgmt","hru","hrc","hrv","hrr","hrm"];
+const TREE=["pres","vp","mon",["الموارد البشرية",HR],["قسم الجامعات",nums(14).map(i=>"u"+i)],["قسم اللجان",["c1","c2","c3"]],"vol","rel","media"];
+
+const users={mohammad:{role:"admin"},mariam:{role:"deputy"},tala:{role:"deputy"},"hr-vol":{own:"vol"},"hr-rel":{own:"rel"},"hr-media":{own:"media"}};
+nums(14).forEach(i=>users["hr-uni"+i]={own:"u"+i});
+nums(3).forEach(i=>users["hr-com"+i]={own:"c"+i});
+
+let D={g:{},s:{},e:{},pw:{}};
+try{D=JSON.parse(localStorage.getItem("hr2"))||D}catch(e){}
+for(const id in G) D.g[id]=D.g[id]||G[id].def.map(([r,n],k)=>({i:id+"-"+k,r,n}));
+const save=()=>{try{localStorage.setItem("hr2",JSON.stringify(D))}catch(e){}};
+
+let me=null, page="tree", tab="now", evMonth=month;
+const boss=()=>users[me].role;
+const can=id=>boss()==="admin"||(boss()==="deputy"&&id!=="mgmt")||users[me].own===id;
+const hash=s=>[...s].reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt(0))|0,7);
+
+function login(msg){
+  app.innerHTML=`<div class="card"><h2>تسجيل الدخول</h2><div class="row"><input id="u" placeholder="اسم المستخدم" autocapitalize="off"><input id="p" type="password" placeholder="الرقم السري"></div><button id="go">دخول</button><p>${msg||"أول دخول على هذا الجهاز بيثبّت الرقم السري."}</p></div>`;
+  $("#go").onclick=()=>{
+    const u=$("#u").value.trim().toLowerCase(), p=$("#p").value;
+    if(!Object.hasOwn(users,u)||p.length<4) return login("اسم المستخدم غير صحيح أو الرقم أقل من 4 خانات.");
+    if(D.pw[u]===undefined){D.pw[u]=hash(p);save()}
+    if(D.pw[u]!==hash(p)) return login("الرقم السري غير صحيح.");
+    me=u;draw();
+  };
+}
+
+function groupHtml(id){
+  const edit=can(id);
+  return `<details data-k="${id}"><summary>${G[id].title}</summary>`+D.g[id].map(p=>edit
+    ?`<div class="row"><span class="tag">${p.r}</span><input data-g="${id}" data-p="${p.i}" value="${esc(p.n)}"></div>`
+    :`<div><span class="tag">${p.r}:</span> ${esc(p.n)}</div>`).join("")+
+    (edit&&D.g[id].some(p=>p.r==="عضو")?`<button data-add="${id}">إضافة عضو</button>`:"")+`</details>`;
+}
+
+function scoreRow(p,box,m,edit,label){
+  const [sc,rec]=(D[box][m]||{})[p.i]||["",""];
+  return edit
+    ?`<div class="row"><b>${esc(p.n)}</b><small>${label}</small><input type="number" min="0" max="10" placeholder="من 10" value="${esc(sc)}" data-b="${box}" data-m="${m}" data-p="${p.i}" data-f="0"><input placeholder="التوصية" value="${esc(rec)}" data-b="${box}" data-m="${m}" data-p="${p.i}" data-f="1"></div>`
+    :`<div><b>${esc(p.n)}</b> (${label}): ${esc(sc||"—")} ${esc(rec)}</div>`;
+}
+
+const views={
+  tree:()=>"<h2>الأعضاء</h2>"+TREE.map(x=>typeof x==="string"?groupHtml(x):`<details data-k="${x[0]}"><summary>${x[0]}</summary>${x[1].map(groupHtml).join("")}</details>`).join(""),
+  dash:()=>{
+    const all=Object.values(D.g).flat(), filled=all.filter(p=>p.n!=="شاغر").length;
+    const sc=Object.values(D.s[month]||{}).map(v=>v[0]).filter(v=>v!=="").map(Number);
+    return "<h2>لوحة التحكم</h2>"+[["الأسماء المعبّأة",filled],["الشواغر",all.length-filled],["تم تقييمهم هذا الشهر",sc.length],["متوسط التقييم",sc.length?(sc.reduce((a,b)=>a+b)/sc.length).toFixed(1):"—"]].map(([a,b])=>`<div class="card">${a}: <b>${b}</b></div>`).join("");
+  },
+  rep:()=>{
+    const head=`<h2>تقييمات الأقسام</h2><div class="row"><button data-tab="now" class="${tab==="now"?"on":""}">الحالي</button><button data-tab="old" class="${tab==="old"?"on":""}">السابق</button></div>`;
+    const months=tab==="now"?[month]:Object.keys(D.s).filter(m=>m<month).sort().reverse();
+    return head+(months.map(m=>`<h2>${m}</h2>`+Object.keys(G).map(id=>`<details data-k="r${m}${id}"><summary>${G[id].title}</summary>${D.g[id].map(p=>scoreRow(p,"s",m,tab==="now"&&can(id),p.r)).join("")}</details>`).join("")).join("")||"<p>لا توجد تقييمات سابقة.</p>");
+  },
+  ev:()=>`<h2>التقييم الشهري للموارد البشرية</h2><input type="month" id="em" value="${evMonth}" max="${month}">`+HR.map(id=>`<div class="card">${D.g[id].map(p=>scoreRow(p,"e",evMonth,boss()==="admin"||id!=="mgmt",G[id].title+"، "+p.r)).join("")}</div>`).join("")
+};
+
+function draw(){
+  const open=[...document.querySelectorAll("details[open]")].map(d=>d.dataset.k);
+  const tabs=[["tree","الأعضاء"],["dash","لوحة التحكم"],["rep","التقارير"]];
+  if(boss()) tabs.push(["ev","التقييمات"]);
+  app.innerHTML=`<nav>${tabs.map(([k,t])=>`<button data-page="${k}" class="${page===k?"on":""}">${t}</button>`).join("")}<button data-out>خروج</button></nav>`+views[page]();
+  document.querySelectorAll("details").forEach(d=>d.open=open.includes(d.dataset.k));
+}
+app.addEventListener("click",e=>{
+  const d=e.target.dataset;
+  if(d.page){page=d.page;draw()}
+  else if(d.tab){tab=d.tab;draw()}
+  else if(d.add){D.g[d.add].push({i:d.add+"-"+Date.now(),r:"عضو",n:"شاغر"});save();draw()}
+  else if("out" in d){me=null;page="tree";login()}
+});
+app.addEventListener("change",e=>{
+  const t=e.target,d=t.dataset;
+  if(t.id==="em"){evMonth=t.value||month;draw()}
+  else if(d.g){D.g[d.g].find(p=>p.i===d.p).n=t.value.trim()||"شاغر";save()}
+  else if(d.b){const m=D[d.b][d.m]=D[d.b][d.m]||{};(m[d.p]=m[d.p]||["",""])[d.f]=t.value;save()}
+});
+login();
+</script>
+</body>
+</html>
