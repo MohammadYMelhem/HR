@@ -20,6 +20,15 @@ details[open]>summary::before{content:"− "}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
 .tag{color:var(--main);font-weight:600}
 .row>input{flex:1;min-width:90px}
+.org{text-align:center}
+.node{display:inline-block;min-width:60%;background:var(--card);border:2px solid var(--main);border-radius:12px;padding:8px}
+.line{width:2px;height:18px;background:var(--main);margin:auto}
+.br{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:12px 26px}
+.br::before{content:"";position:absolute;top:0;bottom:28px;left:calc(50% - 1px);width:2px;background:var(--main)}
+.br>button{position:relative;min-height:56px;border:2px solid var(--main);font-weight:600}
+.br>button::after{content:"";position:absolute;top:50%;inset-inline-start:100%;width:13px;height:2px;background:var(--main)}
+.br>button:nth-child(even)::after{inset-inline-start:auto;inset-inline-end:100%}
+.sheet{position:fixed;inset:12% 0 0;overflow:auto;background:var(--bg);border-top:3px solid var(--main);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px #0006;padding:14px}
 </style>
 </head>
 <body><main id="app"></main>
@@ -58,7 +67,7 @@ try{D=JSON.parse(localStorage.getItem("hr2"))||D}catch(e){}
 for(const id in G) D.g[id]=D.g[id]||G[id].def.map(([r,n],k)=>({i:id+"-"+k,r,n}));
 const save=()=>{try{localStorage.setItem("hr2",JSON.stringify(D))}catch(e){}};
 
-let me=null, page="tree", tab="now", evMonth=month;
+let me=null, page="tree", tab="now", evMonth=month, sel=null;
 const boss=()=>users[me].role;
 const can=id=>boss()==="admin"||(boss()==="deputy"&&id!=="mgmt")||users[me].own===id;
 const hash=s=>[...s].reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt(0))|0,7);
@@ -89,8 +98,16 @@ function scoreRow(p,box,m,edit,label){
     :`<div><b>${esc(p.n)}</b> (${label}): ${esc(sc||"—")} ${esc(rec)}</div>`;
 }
 
+const name=x=>typeof x==="string"?G[x].title:x[0];
+function orgHtml(){
+  const top=id=>`<div class="node"><b>${G[id].title}</b>`+D.g[id].map(p=>can(id)?`<div><input data-g="${id}" data-p="${p.i}" value="${esc(p.n)}"></div>`:`<div>${esc(p.n)}</div>`).join("")+`</div>`;
+  const secs=TREE.slice(2), x=secs[sel];
+  return `<div class="org">${top("pres")}<div class="line"></div>${top("vp")}<div class="line"></div><div class="br">${secs.map((y,i)=>`<button data-sec="${i}">${name(y)}</button>`).join("")}</div></div>`+
+    (x===undefined?"":`<div class="sheet"><button data-close>إغلاق</button><h2>${name(x)}</h2>${typeof x==="string"?groupHtml(x):x[1].map(groupHtml).join("")}</div>`);
+}
+
 const views={
-  tree:()=>"<h2>الأعضاء</h2>"+TREE.map(x=>typeof x==="string"?groupHtml(x):`<details data-k="${x[0]}"><summary>${x[0]}</summary>${x[1].map(groupHtml).join("")}</details>`).join(""),
+  tree:()=>orgHtml(),
   dash:()=>{
     const all=Object.values(D.g).flat(), filled=all.filter(p=>p.n!=="شاغر").length;
     const sc=Object.values(D.s[month]||{}).map(v=>v[0]).filter(v=>v!=="").map(Number);
@@ -110,13 +127,16 @@ function draw(){
   if(boss()) tabs.push(["ev","التقييمات"]);
   app.innerHTML=`<nav>${tabs.map(([k,t])=>`<button data-page="${k}" class="${page===k?"on":""}">${t}</button>`).join("")}<button data-out>خروج</button></nav>`+views[page]();
   document.querySelectorAll("details").forEach(d=>d.open=open.includes(d.dataset.k));
+  if(page==="tree"&&typeof TREE[sel+2]==="string"&&sel!==null) document.querySelector(".sheet details").open=true;
 }
 app.addEventListener("click",e=>{
   const d=e.target.dataset;
-  if(d.page){page=d.page;draw()}
+  if(d.page){page=d.page;sel=null;draw()}
+  else if(d.sec){sel=+d.sec;draw()}
+  else if("close" in d){sel=null;draw()}
   else if(d.tab){tab=d.tab;draw()}
   else if(d.add){D.g[d.add].push({i:d.add+"-"+Date.now(),r:"عضو",n:"شاغر"});save();draw()}
-  else if("out" in d){me=null;page="tree";login()}
+  else if("out" in d){me=null;page="tree";sel=null;login()}
 });
 app.addEventListener("change",e=>{
   const t=e.target,d=t.dataset;
