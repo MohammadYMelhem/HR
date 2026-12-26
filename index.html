@@ -99,11 +99,27 @@ function scoreRow(p,box,m,edit,label){
 }
 
 const name=x=>typeof x==="string"?G[x].title:x[0];
+function memberRows(id){
+  return D.g[id].map(p=>can(id)
+    ?`<div class="row"><span class="tag">${p.r}</span><input data-g="${id}" data-p="${p.i}" value="${esc(p.n)}"></div>`
+    :`<div><span class="tag">${p.r}:</span> ${esc(p.n)}</div>`).join("");
+}
+function sectionHtml(x){
+  if(typeof x==="string") return groupHtml(x);
+  const [title,ids]=x;
+  if(title==="قسم الجامعات"||title==="قسم اللجان"){
+    return ids.map(id=>`<details><summary>${G[id].title}</summary>${memberRows(id)}</details>`).join("");
+  }
+  if(title==="الموارد البشرية"){
+    return ids.map(id=>`<details><summary>${G[id].title}</summary>${memberRows(id)}</details>`).join("");
+  }
+  return ids.map(groupHtml).join("");
+}
 function orgHtml(){
   const top=id=>`<div class="node"><b>${G[id].title}</b>`+D.g[id].map(p=>can(id)?`<div><input data-g="${id}" data-p="${p.i}" value="${esc(p.n)}"></div>`:`<div>${esc(p.n)}</div>`).join("")+`</div>`;
-  const secs=TREE.slice(2), x=secs[sel];
+  const secs=TREE.slice(2), x=sel===null?undefined:secs[sel];
   return `<div class="org">${top("pres")}<div class="line"></div>${top("vp")}<div class="line"></div><div class="br">${secs.map((y,i)=>`<button data-sec="${i}">${name(y)}</button>`).join("")}</div></div>`+
-    (x===undefined?"":`<div class="sheet"><button data-close>إغلاق</button><h2>${name(x)}</h2>${typeof x==="string"?groupHtml(x):x[1].map(groupHtml).join("")}</div>`);
+    (x===undefined?"":`<div class="sheet"><button data-close>إغلاق</button><h2>${name(x)}</h2>${sectionHtml(x)}</div>`);
 }
 
 const views={
